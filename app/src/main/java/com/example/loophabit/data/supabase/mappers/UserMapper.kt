@@ -2,8 +2,6 @@ package com.example.loophabit.data.supabase.mappers
 
 import com.example.loophabit.data.User
 import com.example.loophabit.data.supabase.dto.UserDto
-import java.time.Instant
-import java.util.UUID
 
 /**
  * Mapper for converting between User (Room) and UserDto (Supabase).
@@ -12,39 +10,42 @@ import java.util.UUID
  */
 object UserMapper : EntityDtoMapper<User, UserDto> {
 
-    override fun toDto(entity: User): UserDto {
+    fun toDto(entity: User, remoteUserId: String): UserDto {
+        val now = java.time.Instant.now().toString()
         return UserDto(
-            id = UUID.fromString(entity.id.toString()), // Local Long ID -> UUID (will need mapping table)
+            id = remoteUserId,
             email = entity.email,
             username = entity.username,
-            securityQuestion = entity.securityQuestion,
-            securityAnswerHash = entity.password, // In production, this should be hashed
-            createdAt = Instant.ofEpochMilli(entity.id), // Placeholder - add createdAt to User entity
-            updatedAt = Instant.ofEpochMilli(entity.id)  // Placeholder - add updatedAt to User entity
+            securityQuestion = entity.securityQuestion.ifBlank { null },
+            createdAt = now,
+            updatedAt = now
+        )
+    }
+
+    override fun toDto(entity: User): UserDto {
+        return toDto(
+            entity,
+            requireNotNull(entity.remoteId) { "User.remoteId must be assigned before syncing" }
+        )
+    }
+
+    fun toEntity(dto: UserDto, localId: Long): User {
+        return User(
+            id = localId,
+            username = dto.username,
+            email = dto.email,
+            password = "",
+            securityQuestion = dto.securityQuestion.orEmpty(),
+            securityAnswer = "",
+            remoteId = dto.id
         )
     }
 
     override fun toEntity(dto: UserDto): User {
-        return User(
-            id = dto.id.toString().hashCode().toLong(), // UUID -> Long (lossy, needs mapping table)
-            username = dto.username,
-            email = dto.email,
-            password = dto.securityAnswerHash, // In production, don't store plaintext
-            securityQuestion = dto.securityQuestion,
-            securityAnswer = "" // Not stored in DTO
-        )
+        return toEntity(dto, 0)
     }
 
     override fun toInsertDto(entity: User): UserDto {
-        val uuid = UUID.randomUUID() // New profiles get new UUID
-        return UserDto(
-            id = uuid,
-            email = entity.email,
-            username = entity.username,
-            securityQuestion = entity.securityQuestion,
-            securityAnswerHash = entity.password,
-            createdAt = Instant.now(),
-            updatedAt = Instant.now()
-        )
+        return toDto(entity)
     }
 }

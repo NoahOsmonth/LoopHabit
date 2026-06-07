@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class HabitRepository(
@@ -36,6 +37,7 @@ class HabitRepository(
     }
 
     suspend fun deleteHabit(habit: Habit, date: String) {
+        syncManager?.deleteRemoteHabit(habit)
         habitDao.deleteHabit(habit)
         validateIndex(habit.userId, date)
         triggerSync()
@@ -48,6 +50,7 @@ class HabitRepository(
     }
 
     suspend fun uncompleteHabit(userId: Long, habitId: Long, date: String) {
+        syncManager?.deleteRemoteCompletion(habitDao.getCompletion(habitId, date))
         habitDao.deleteCompletion(habitId, date)
         validateIndex(userId, date)
         triggerSync()
@@ -84,6 +87,8 @@ class HabitRepository(
 
     // Authentication Operations
     suspend fun getUserByEmail(email: String): User? = userDao.getUserByEmail(email)
+
+    suspend fun getUserByRemoteId(remoteId: String): User? = userDao.getUserByRemoteId(remoteId)
 
     suspend fun getUserByUsername(username: String): User? = userDao.getUserByUsername(username)
 

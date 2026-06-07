@@ -11,6 +11,12 @@ interface HabitDao {
     @Query("SELECT * FROM habits")
     fun getAllHabits(): Flow<List<Habit>>
 
+    @Query("SELECT * FROM habits WHERE id = :habitId LIMIT 1")
+    suspend fun getHabitById(habitId: Long): Habit?
+
+    @Query("SELECT * FROM habits WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun getHabitByRemoteId(remoteId: String): Habit?
+
     @Query("SELECT * FROM habits WHERE userId = :userId AND id NOT IN (SELECT habitId FROM habit_completions WHERE date = :date) ORDER BY createdAt ASC")
     fun getIncompleteHabits(userId: Long, date: String): Flow<List<Habit>>
 
@@ -25,6 +31,9 @@ interface HabitDao {
 
     @Delete
     suspend fun deleteHabit(habit: Habit): Int
+
+    @Update
+    suspend fun updateHabit(habit: Habit): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCompletion(completion: HabitCompletion): Long
@@ -43,6 +52,9 @@ interface HabitDao {
 
     @Query("SELECT * FROM habit_completions WHERE habitId = :habitId AND date = :date LIMIT 1")
     suspend fun getCompletion(habitId: Long, date: String): HabitCompletion?
+
+    @Query("SELECT * FROM habit_completions WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun getCompletionByRemoteId(remoteId: String): HabitCompletion?
 
     @Update
     suspend fun updateCompletion(completion: HabitCompletion): Int

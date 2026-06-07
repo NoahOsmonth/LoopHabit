@@ -1,40 +1,50 @@
 package com.example.loophabit.data.supabase.mappers
 
 import com.example.loophabit.data.HabitCompletion
+import com.example.loophabit.data.supabase.RemoteIds
 import com.example.loophabit.data.supabase.dto.HabitCompletionDto
-import java.time.Instant
-import java.time.LocalDate
-import java.util.UUID
 
 /**
  * Mapper for converting between HabitCompletion (Room) and HabitCompletionDto (Supabase).
  */
 object HabitCompletionMapper : EntityDtoMapper<HabitCompletion, HabitCompletionDto> {
 
-    override fun toDto(entity: HabitCompletion): HabitCompletionDto {
+    fun toDto(entity: HabitCompletion, remoteUserId: String, remoteHabitId: String): HabitCompletionDto {
+        val remoteCompletionId = entity.remoteId ?: remoteId(remoteUserId, remoteHabitId, entity.date)
+        val now = java.time.Instant.now().toString()
         return HabitCompletionDto(
-            id = UUID.fromString(entity.id.toString()), // Long -> UUID
-            habitId = UUID.fromString(entity.habitId.toString()), // Long -> UUID
-            date = LocalDate.parse(entity.date), // YYYY-MM-DD
+            id = remoteCompletionId,
+            userId = remoteUserId,
+            habitId = remoteHabitId,
+            date = entity.date,
             notes = entity.notes,
-            createdAt = Instant.now() // No createdAt in entity
+            createdAt = now,
+            updatedAt = now
         )
+    }
+
+    fun toEntity(dto: HabitCompletionDto, localHabitId: Long, localId: Long = 0): HabitCompletion {
+        return HabitCompletion(
+            id = localId,
+            habitId = localHabitId,
+            date = dto.date,
+            notes = dto.notes,
+            remoteId = dto.id
+        )
+    }
+
+    override fun toDto(entity: HabitCompletion): HabitCompletionDto {
+        error("Use toDto(entity, remoteUserId, remoteHabitId) so UUID ownership is explicit")
     }
 
     override fun toEntity(dto: HabitCompletionDto): HabitCompletion {
-        return HabitCompletion(
-            id = dto.id.toString().hashCode().toLong(), // UUID -> Long
-            habitId = dto.habitId.toString().hashCode().toLong(), // UUID -> Long
-            date = dto.date.toString(), // YYYY-MM-DD
-            notes = dto.notes
-        )
+        return toEntity(dto, 0)
     }
 
     override fun toInsertDto(entity: HabitCompletion): HabitCompletionDto {
-        return HabitCompletionDto.create(
-            habitId = UUID.fromString(entity.habitId.toString()),
-            date = LocalDate.parse(entity.date),
-            notes = entity.notes
-        )
+        error("Use toDto(entity, remoteUserId, remoteHabitId) so UUID ownership is explicit")
     }
+
+    fun remoteId(remoteUserId: String, remoteHabitId: String, date: String): String =
+        RemoteIds.completion(remoteUserId, remoteHabitId, date)
 }

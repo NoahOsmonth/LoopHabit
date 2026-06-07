@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.loophabit.data.Habit
 import com.example.loophabit.data.HabitRepository
 import com.example.loophabit.data.User
+import com.example.loophabit.data.security.SecurityHash
+import com.example.loophabit.data.supabase.AuthRepository
 import com.example.loophabit.data.sync.SyncManager
 import com.example.loophabit.data.sync.SyncState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +27,7 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 class HabitViewModel(
     private val repository: HabitRepository,
+    private val authRepository: AuthRepository,
     private val syncManager: SyncManager
 ) : ViewModel() {
 
@@ -152,19 +155,25 @@ class HabitViewModel(
                 onError("Please fill in all fields")
                 return@launch
             }
-            var user = repository.getUserByEmail(usernameOrEmail)
-            if (user == null) {
-                user = repository.getUserByUsername(usernameOrEmail)
+            val trimmedLogin = usernameOrEmail.trim()
+            val localUserByNameOrEmail = repository.getUserByEmail(trimmedLogin)
+                ?: repository.getUserByUsername(trimmedLogin)
+            val email = localUserByNameOrEmail?.email ?: trimmedLogin
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                onError("Sign in with your email address")
+                return@launch
             }
-            if (user == null) {
-                onError("Account not found")
-            } else if (user.password != password) {
-                onError("Invalid password")
-            } else {
-                repository.setCurrentUserId(user.id)
-                onSuccess()
-                triggerSync()
+
+            val authResult = authRepository.signIn(email, password)
+            if (authResult.isFailure) {
+                onError(authResult.exceptionOrNull()?.message ?: "Sign in failed")
+                return@launch
             }
+
+            val user = ensureLocalUser(email, localUserByNameOrEmail)
+            repository.setCurrentUserId(user.id)
+            onSuccess()
+            triggerSync()
         }
     }
 
@@ -197,18 +206,34 @@ class HabitViewModel(
                 return@launch
             }
 
+            val securityAnswerHash = SecurityHash.sha256Normalized(securityAnswer)
+            val authResult = authRepository.signUp(
+                email = email,
+                password = password,
+                username = username,
+                securityQuestion = securityQuestion
+            )
+            if (authResult.isFailure) {
+                onError(authResult.exceptionOrNull()?.message ?: "Registration failed")
+                return@launch
+            }
+
+            val signedUpUser = authResult.getOrThrow()
             val newUser = User(
                 username = username,
                 email = email,
-                password = password,
+                password = "",
                 securityQuestion = securityQuestion,
-                securityAnswer = securityAnswer
+                securityAnswer = securityAnswerHash,
+                remoteId = signedUpUser.id
             )
             val insertedId = repository.registerUser(newUser)
             if (insertedId > 0) {
-                repository.setCurrentUserId(insertedId)
+                if (authRepository.isSignedIn) {
+                    repository.setCurrentUserId(insertedId)
+                    triggerSync()
+                }
                 onSuccess()
-                triggerSync()
             } else {
                 onError("Registration failed. Please try again.")
             }
@@ -238,34 +263,28 @@ class HabitViewModel(
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
-            if (email.isBlank() || answer.isBlank() || newPassword.isBlank()) {
-                onError("Please fill in all fields")
+            if (email.isBlank()) {
+                onError("Please enter your email")
                 return@launch
             }
-            val user = repository.getUserByEmail(email)
-            if (user == null) {
-                onError("Account not found")
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                onError("Invalid email format")
                 return@launch
             }
-            if (!user.securityAnswer.equals(answer, ignoreCase = true)) {
-                onError("Incorrect answer to security question")
+            val resetResult = authRepository.resetPassword(email.trim())
+            if (resetResult.isSuccess) {
+                onSuccess()
             } else {
-                val updatedUser = user.copy(password = newPassword)
-                val rows = repository.updateUser(updatedUser)
-                if (rows > 0) {
-                    onSuccess()
-                } else {
-                    onError("Failed to update password. Please try again.")
-                }
+                onError(resetResult.exceptionOrNull()?.message ?: "Failed to send reset email")
             }
         }
     }
 
     fun logout() {
         viewModelScope.launch {
+            authRepository.signOut()
             repository.setCurrentUserId(0L)
             repository.setLoopIndex(0)
-            triggerSync()
         }
     }
 
@@ -348,18 +367,59 @@ class HabitViewModel(
             Pair(0, 0)
         }
     }
+
+    private suspend fun ensureLocalUser(email: String, existingUser: User?): User {
+        val remoteId = authRepository.remoteUserId
+        val savedUser = remoteId?.let { repository.getUserByRemoteId(it) }
+            ?: existingUser
+            ?: repository.getUserByEmail(email)
+        if (savedUser != null) {
+            val cleanedUser = savedUser.copy(
+                password = "",
+                remoteId = remoteId ?: savedUser.remoteId
+            )
+            if (savedUser.password.isNotEmpty() || savedUser.remoteId != cleanedUser.remoteId) {
+                repository.updateUser(cleanedUser)
+            }
+            return cleanedUser
+        }
+
+        val username = authRepository.currentUsername
+            ?: email.substringBefore("@").ifBlank { "user" }
+        val securityQuestion = authRepository.currentSecurityQuestion ?: "Password reset is handled by email"
+        val securityAnswerHash = ""
+        val insertedId = repository.registerUser(
+            User(
+                username = username,
+                email = email,
+                password = "",
+                securityQuestion = securityQuestion,
+                securityAnswer = securityAnswerHash,
+                remoteId = authRepository.remoteUserId
+            )
+        )
+        return User(
+            id = insertedId,
+            username = username,
+            email = email,
+            password = "",
+            securityQuestion = securityQuestion,
+            securityAnswer = securityAnswerHash,
+            remoteId = authRepository.remoteUserId
+        )
+    }
 }
 
 class HabitViewModelFactory(
     private val repository: HabitRepository,
+    private val authRepository: AuthRepository,
     private val syncManager: SyncManager
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HabitViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return HabitViewModel(repository, syncManager) as T
+            return HabitViewModel(repository, authRepository, syncManager) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
-

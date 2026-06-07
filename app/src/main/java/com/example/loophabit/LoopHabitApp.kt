@@ -8,7 +8,7 @@ import com.example.loophabit.data.supabase.AuthRepository
 import com.example.loophabit.data.supabase.SupabaseClient
 import com.example.loophabit.data.sync.AuthStateProvider
 import com.example.loophabit.data.sync.SyncManager
-import com.example.loophabit.data.sync.SyncManager.SupabaseSyncClientFactory
+import com.example.loophabit.data.sync.SupabaseSyncClientFactory
 import com.example.loophabit.data.sync.SyncScheduler
 
 class LoopHabitApp : Application() {
@@ -18,7 +18,9 @@ class LoopHabitApp : Application() {
 
     // Supabase
     val supabaseClient by lazy {
-        SupabaseClient.initialize(this)
+        if (!SupabaseClient.isInitialized()) {
+            SupabaseClient.initialize(this)
+        }
         SupabaseClient.instance
     }
     val authRepository by lazy { AuthRepository.getInstance(this) }

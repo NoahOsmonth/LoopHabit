@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git checkout:*)",
+      "Bash(/home/sarino/.openclaude/plugins/marketplaces/omc/bin/omc-cancel.sh autopilot:*)"
+    ]
+  }
+}

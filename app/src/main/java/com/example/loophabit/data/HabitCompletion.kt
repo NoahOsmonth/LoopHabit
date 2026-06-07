@@ -17,12 +17,15 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["habitId"]),
-        Index(value = ["date"])
+        Index(value = ["date"]),
+        Index(value = ["habitId", "date"], unique = true),
+        Index(value = ["remoteId"], unique = true)
     ]
 )
 data class HabitCompletion(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val habitId: Long,
     val date: String, // Format: YYYY-MM-DD
-    val notes: String? = null
+    val notes: String? = null,
+    val remoteId: String? = null
 )

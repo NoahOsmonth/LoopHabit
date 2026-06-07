@@ -13,3 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Local Room database (do not commit user data)
+Loophabit.db
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+# OMC (orchestration) state
+.omc/
+.omo/
+.env.local

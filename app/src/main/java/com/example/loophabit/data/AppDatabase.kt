@@ -5,10 +5,15 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [User::class, Habit::class, HabitCompletion::class], version = 2, exportSchema = false)
+@Database(
+    entities = [User::class, Habit::class, HabitCompletion::class, PendingDeletion::class],
+    version = 5,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
     abstract fun userDao(): UserDao
+    abstract fun pendingDeletionDao(): PendingDeletionDao
 
     companion object {
         @Volatile

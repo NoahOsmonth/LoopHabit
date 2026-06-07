@@ -16,7 +16,8 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
-        Index(value = ["userId"])
+        Index(value = ["userId"]),
+        Index(value = ["remoteId"], unique = true)
     ]
 )
 data class Habit(
@@ -25,5 +26,6 @@ data class Habit(
     val title: String,
     val colorHex: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val targetDaysPerWeek: Int = 7
+    val targetDaysPerWeek: Int = 7,
+    val remoteId: String? = null
 )

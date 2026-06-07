@@ -1,32 +1,37 @@
 package com.example.loophabit.data.supabase.dto
 
-import com.google.gson.annotations.SerializedName
-import java.time.Instant
-import java.util.UUID
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Data Transfer Object representing a Habit in Supabase.
  * Matches the 'habits' table structure.
+ *
+ * UUID / Instant fields are stored as ISO-8601 strings to avoid pulling in
+ * kotlinx-serialization contextual serializers for java.util.UUID / java.time.*.
+ * Conversion happens in the mappers.
  */
+@Serializable
 data class HabitDto(
-    @SerializedName("id") val id: UUID,
-    @SerializedName("user_id") val userId: UUID,
-    @SerializedName("title") val title: String,
-    @SerializedName("color_hex") val colorHex: String,
-    @SerializedName("created_at") val createdAt: Instant,
-    @SerializedName("target_days_per_week") val targetDaysPerWeek: Int,
-    @SerializedName("updated_at") val updatedAt: Instant
+    @SerialName("id") val id: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("title") val title: String,
+    @SerialName("color_hex") val colorHex: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("target_days_per_week") val targetDaysPerWeek: Int,
+    @SerialName("updated_at") val updatedAt: String
 ) {
     companion object {
         fun create(
-            userId: UUID,
+            id: String,
+            userId: String,
             title: String,
             colorHex: String,
             targetDaysPerWeek: Int = 7
         ): HabitDto {
-            val now = Instant.now()
+            val now = java.time.Instant.now().toString()
             return HabitDto(
-                id = UUID.randomUUID(),
+                id = id,
                 userId = userId,
                 title = title,
                 colorHex = colorHex,

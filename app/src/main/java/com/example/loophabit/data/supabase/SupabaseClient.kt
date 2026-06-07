@@ -2,10 +2,15 @@ package com.example.loophabit.data.supabase
 
 import android.content.Context
 import io.github.jan.supabase.SupabaseClient as OfficialSupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
 
 /**
  * Singleton wrapper for Supabase client initialization and access.
- * Uses the unified SupabaseClient from supabase-kt library.
+ * Uses the unified SupabaseClient from supabase-kt library (3.x).
  */
 object SupabaseClient {
 
@@ -30,11 +35,24 @@ object SupabaseClient {
         if (supabaseUrl.isBlank() || supabaseAnonKey.isBlank()) {
             throw IllegalArgumentException(
                 "Supabase URL or Anon Key is missing. " +
-                "Ensure SUPABASE_URL and SUPABASE_ANON_KEY are defined in BuildConfig"
+                "Ensure SUPABASE_URL and SUPABASE_ANON_KEY are defined in BuildConfig " +
+                "(set them in local.properties or gradle.properties)"
             )
         }
 
-        client = OfficialSupabaseClient(supabaseUrl, supabaseAnonKey)
+        client = createSupabaseClient(
+            supabaseUrl = supabaseUrl,
+            supabaseKey = supabaseAnonKey
+        ) {
+            install(Auth) {
+                alwaysAutoRefresh = true
+                autoLoadFromStorage = true
+                autoSaveToStorage = true
+            }
+            install(Postgrest)
+            install(Realtime)
+            install(Storage)
+        }
         isInitialized = true
     }
 

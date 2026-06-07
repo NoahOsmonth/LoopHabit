@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +59,7 @@ import androidx.compose.ui.zIndex
 import com.example.loophabit.data.Habit
 import com.example.loophabit.data.HabitCompletion
 import com.example.loophabit.data.sync.SyncState
-import com.example.loophabit.loopPreferences  // Needed for dark mode
+import com.example.loophabit.ui.theme.LoopHabitTheme
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -143,343 +144,6 @@ fun SyncStatusIndicator(syncState: com.example.loophabit.data.sync.SyncState) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainScreen(viewModel: HabitViewModel) {
-    val currentUserId by viewModel.currentUserId.collectAsState()
-    val incompleteHabits by viewModel.incompleteHabits.collectAsState()
-    val completedHabits by viewModel.completedHabits.collectAsState()
-    val allHabits by viewModel.allHabits.collectAsState()
-    val loopIndex by viewModel.loopIndex.collectAsState()
-    val currentHabit by viewModel.currentHabit.collectAsState()
-    val syncState by viewModel.syncState.collectAsState()
-
-    // Get dark mode preference
-    val app = (LocalContext.current.applicationContext as com.example.loophabit.LoopHabitApp)
-    val darkModeEnabled by app.preferences.darkModeEnabledFlow.collectAsState()
-
-    var activeTab by remember { mutableStateOf("TODAY") } // TODAY, INSIGHTS
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showManageDialog by remember { mutableStateOf(false) }
-    var selectedHabitForDetails by remember { mutableStateOf<Habit?>(null) }
-
-    val totalHabitsCount = incompleteHabits.size + completedHabits.size
-    val completionProgress = if (totalHabitsCount > 0) {
-        completedHabits.size.toFloat() / totalHabitsCount.toFloat()
-    } else {
-        0f
-    }
-
-    // Wrap with theme based on user preference
-    LoopHabitTheme(darkTheme = darkModeEnabled) {
-        if (currentUserId == 0L) {
-            AuthScreen(viewModel = viewModel)
-        } else {
-            Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "LoopHabit",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 24.sp,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    actions = {
-                        // Sync Status Indicator
-                        SyncStatusIndicator(syncState = syncState)
-                        TextButton(onClick = { showManageDialog = true }) {
-                            Text("Manage", fontWeight = FontWeight.Bold)
-                        }
-                        IconButton(onClick = { viewModel.logout() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Logout",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
-                    )
-                )
-            },
-            bottomBar = {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    tonalElevation = 0.dp
-                ) {
-                    NavigationBarItem(
-                        selected = activeTab == "TODAY",
-                        onClick = { activeTab = "TODAY" },
-                        icon = { Icon(Icons.Default.Home, contentDescription = "Today") },
-                        label = { Text("Today", fontWeight = FontWeight.Bold) }
-                    )
-                    NavigationBarItem(
-                        selected = activeTab == "INSIGHTS",
-                        onClick = { activeTab = "INSIGHTS" },
-                        icon = { Icon(Icons.Default.DateRange, contentDescription = "Insights") },
-                        label = { Text("Insights", fontWeight = FontWeight.Bold) }
-                    )
-                }
-            },
-            floatingActionButton = {
-                if (activeTab == "TODAY") {
-                    FloatingActionButton(
-                        onClick = { showAddDialog = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = CircleShape
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Habit")
-                    }
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.background
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (activeTab == "TODAY") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Progress Section
-                        Card(
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1.5f)) {
-                                    Text(
-                                        text = "Today's Loop",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp
-                                    )
-                                    Text(
-                                        text = if (totalHabitsCount == 0) "No habits added yet"
-                                        else "${completedHabits.size} of $totalHabitsCount completed",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    CircularProgressIndicator(
-                                        progress = { completionProgress },
-                                        modifier = Modifier.size(64.dp),
-                                        strokeWidth = 6.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    )
-                                    Text(
-                                        text = "${(completionProgress * 100).roundToInt()}%",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(30.dp))
-
-                        // The Stack
-                        if (incompleteHabits.isNotEmpty()) {
-                            val size = incompleteHabits.size
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(340.dp),
-                                contentAlignment = Alignment.Center
-                              ) {
-                                // Render back to front (max 3 layers visible)
-                                for (i in 2 downTo 0) {
-                                    if (i >= size) continue
-                                    val cardIndex = (loopIndex + i) % size
-                                    val habit = incompleteHabits[cardIndex]
-                                    val scale = 1f - (i * 0.05f)
-                                    val yOffset = (i * 16).dp
-
-                                    if (i == 0) {
-                                        SwipeableCard(
-                                            habit = habit,
-                                            onSwipeLeft = { viewModel.nextHabit() },
-                                            onSwipeRight = { viewModel.completeHabit(habit.id) },
-                                            modifier = Modifier
-                                                .graphicsLayer {
-                                                    this.scaleX = scale
-                                                    this.scaleY = scale
-                                                    this.translationY = yOffset.toPx()
-                                                }
-                                                .zIndex(3f)
-                                        ) { swipeOffset ->
-                                            HabitCardContent(
-                                                habit = habit,
-                                                isTop = true,
-                                                swipeOffset = swipeOffset
-                                            )
-                                        }
-                                    } else {
-                                        HabitCardContent(
-                                            habit = habit,
-                                            isTop = false,
-                                            modifier = Modifier
-                                                .graphicsLayer {
-                                                    this.scaleX = scale
-                                                    this.scaleY = scale
-                                                    this.translationY = yOffset.toPx()
-                                                }
-                                                .zIndex(3f - i)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            // Navigation Buttons for accessibility
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = { viewModel.prevHabit() },
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous")
-                                }
-
-                                Text(
-                                    text = "Card ${(loopIndex % size) + 1} of $size",
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                IconButton(
-                                    onClick = { viewModel.nextHabit() },
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next")
-                                }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(340.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "🎉 All done!",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 24.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = if (totalHabitsCount == 0) "Create a habit to get started" else "You've completed all habits for today!",
-                                        textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Completed List Section
-                        if (completedHabits.isNotEmpty()) {
-                            Text(
-                                text = "Completed Today",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Start
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            LazyColumn(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            ) {
-                                items(completedHabits) { habit ->
-                                    CompletedHabitRow(
-                                        habit = habit,
-                                        onUncomplete = { viewModel.uncompleteHabit(habit.id) }
-                                    )
-                                }
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                } else {
-                    InsightsDashboard(
-                        viewModel = viewModel,
-                        onSelectHabit = { habit -> selectedHabitForDetails = habit }
-                    )
-                }
-            }
-        }
-    }
-
-    // Add Habit Dialog
-    if (showAddDialog) {
-        AddHabitDialog(
-            onDismiss = { showAddDialog = false },
-            onAdd = { title, colorHex, targetDays ->
-                viewModel.addHabit(title, colorHex, targetDays)
-                showAddDialog = false
-            }
-        )
-    }
-
-    // Manage Habits Dialog
-    if (showManageDialog) {
-        ManageHabitsDialog(
-            habits = allHabits,
-            onDismiss = { showManageDialog = false },
-            onDelete = { habit ->
-                viewModel.deleteHabit(habit)
-            },
-            onSelectHabit = { habit ->
-                selectedHabitForDetails = habit
-            },
-            app = app
-        )
-    }
-
-    if (selectedHabitForDetails != null) {
-        HabitDetailsDialog(
-            habit = selectedHabitForDetails!!,
-            viewModel = viewModel,
-            onDismiss = { selectedHabitForDetails = null }
-        )
-    }
-}
 
 @Composable
 fun SwipeableCard(
@@ -888,7 +552,7 @@ fun ManageHabitsDialog(
     onSelectHabit: (Habit) -> Unit,
     app: com.example.loophabit.LoopHabitApp
 ) {
-    val darkModeEnabled by app.preferences.darkModeEnabledFlow.collectAsState()
+    val darkModeEnabled by app.preferences.darkModeEnabledFlow.collectAsState(initial = false)
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(28.dp),
@@ -923,10 +587,13 @@ fun ManageHabitsDialog(
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    val coroutineScope = rememberCoroutineScope()
                     Switch(
                         checked = darkModeEnabled,
                         onCheckedChange = { enabled ->
-                            app.preferences.setDarkModeEnabled(enabled)
+                            coroutineScope.launch {
+                                app.preferences.setDarkModeEnabled(enabled)
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.primary,
@@ -1323,13 +990,16 @@ fun AuthScreen(viewModel: HabitViewModel) {
                             text = "Create Account",
                             colors = listOf(Color(0xFF06D6A0), Color(0xFF118AB2)),
                             onClick = {
-                                viewModel.register(username, email, password, securityQuestion, securityAnswer,
-                                    onSuccess = {
-                                        errorMsg = ""
-                                        successMsg = ""
-                                    },
-                                    onError = {
-                                        errorMsg = it
+                                    viewModel.register(username, email, password, securityQuestion, securityAnswer,
+                                        onSuccess = {
+                                            errorMsg = ""
+                                            successMsg = "Account created. Check your email if confirmation is required."
+                                            mode = "LOGIN"
+                                            password = ""
+                                            confirmPassword = ""
+                                        },
+                                        onError = {
+                                            errorMsg = it
                                     }
                                 )
                             }
@@ -1351,113 +1021,36 @@ fun AuthScreen(viewModel: HabitViewModel) {
                     }
 
                     "FORGOT" -> {
-                        if (forgotStep == 1) {
-                            OutlinedTextField(
-                                value = email,
-                                onValueChange = { email = it; errorMsg = "" },
-                                label = { Text("Registered Email") },
-                                leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Email") },
-                                singleLine = true,
-                                shape = CircleShape,
-                                colors = textFieldColors,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it; errorMsg = ""; successMsg = "" },
+                            label = { Text("Registered Email") },
+                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Email") },
+                            singleLine = true,
+                            shape = CircleShape,
+                            colors = textFieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
 
-                            GradientButton(
-                                text = "Find Account",
-                                onClick = {
-                                    viewModel.getSecurityQuestion(email,
-                                        onSuccess = { q ->
-                                            resolvedSecurityQuestion = q
-                                            forgotStep = 2
-                                            errorMsg = ""
-                                        },
-                                        onError = { errorMsg = it }
-                                    )
-                                }
-                            )
-                        } else {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 12.dp)
-                            ) {
-                                Text(
-                                    text = resolvedSecurityQuestion,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(16.dp),
-                                    fontSize = 14.sp
+                        GradientButton(
+                            text = "Send Reset Email",
+                            onClick = {
+                                viewModel.resetPassword(email, "", "",
+                                    onSuccess = {
+                                        successMsg = "Password reset email sent."
+                                        mode = "LOGIN"
+                                        forgotStep = 1
+                                        errorMsg = ""
+                                        securityAnswer = ""
+                                        password = ""
+                                        confirmPassword = ""
+                                    },
+                                    onError = { errorMsg = it }
                                 )
                             }
-
-                            OutlinedTextField(
-                                value = securityAnswer,
-                                onValueChange = { securityAnswer = it; errorMsg = "" },
-                                label = { Text("Your Answer") },
-                                leadingIcon = { Icon(Icons.Default.CheckCircle, contentDescription = "Answer") },
-                                singleLine = true,
-                                shape = CircleShape,
-                                colors = textFieldColors,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it; errorMsg = "" },
-                                label = { Text("New Password") },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Lock") },
-                                singleLine = true,
-                                shape = CircleShape,
-                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                colors = textFieldColors,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = confirmPassword,
-                                onValueChange = { confirmPassword = it; errorMsg = "" },
-                                label = { Text("Confirm New Password") },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Lock") },
-                                singleLine = true,
-                                shape = CircleShape,
-                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                colors = textFieldColors,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            GradientButton(
-                                text = "Reset Password",
-                                onClick = {
-                                    if (password != confirmPassword) {
-                                        errorMsg = "Passwords do not match"
-                                        return@GradientButton
-                                    }
-                                    viewModel.resetPassword(email, securityAnswer, password,
-                                        onSuccess = {
-                                            successMsg = "Password reset successfully! Log in."
-                                            mode = "LOGIN"
-                                            forgotStep = 1
-                                            errorMsg = ""
-                                            securityAnswer = ""
-                                            password = ""
-                                            confirmPassword = ""
-                                        },
-                                        onError = { errorMsg = it }
-                                    )
-                                }
-                            )
-                        }
+                        )
 
                         Spacer(modifier = Modifier.height(20.dp))
 
@@ -2637,6 +2230,342 @@ fun NoteEditDialog(
                 }
             }
         }
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(viewModel: HabitViewModel) {
+    val currentUserId by viewModel.currentUserId.collectAsState()
+    val incompleteHabits by viewModel.incompleteHabits.collectAsState()
+    val completedHabits by viewModel.completedHabits.collectAsState()
+    val allHabits by viewModel.allHabits.collectAsState()
+    val loopIndex by viewModel.loopIndex.collectAsState()
+    val currentHabit by viewModel.currentHabit.collectAsState()
+    val syncState by viewModel.syncState.collectAsState()
+
+    val app = (LocalContext.current.applicationContext as com.example.loophabit.LoopHabitApp)
+    val darkModeEnabled by app.preferences.darkModeEnabledFlow.collectAsState(initial = false)
+
+    var activeTab by remember { mutableStateOf("TODAY") } // TODAY, INSIGHTS
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showManageDialog by remember { mutableStateOf(false) }
+    var selectedHabitForDetails by remember { mutableStateOf<Habit?>(null) }
+
+    val totalHabitsCount = incompleteHabits.size + completedHabits.size
+    val completionProgress = if (totalHabitsCount > 0) {
+        completedHabits.size.toFloat() / totalHabitsCount.toFloat()
+    } else {
+        0f
+    }
+
+    // Wrap with theme based on user preference
+    LoopHabitTheme(darkTheme = darkModeEnabled) {
+        if (currentUserId == 0L) {
+            AuthScreen(viewModel = viewModel)
+        } else {
+            Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "LoopHabit",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 24.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    },
+                    actions = {
+                        // Sync Status Indicator
+                        SyncStatusIndicator(syncState = syncState)
+                        TextButton(onClick = { showManageDialog = true }) {
+                            Text("Manage", fontWeight = FontWeight.Bold)
+                        }
+                        IconButton(onClick = { viewModel.logout() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Logout",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent
+                    )
+                )
+            },
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    tonalElevation = 0.dp
+                ) {
+                    NavigationBarItem(
+                        selected = activeTab == "TODAY",
+                        onClick = { activeTab = "TODAY" },
+                        icon = { Icon(Icons.Default.Home, contentDescription = "Today") },
+                        label = { Text("Today", fontWeight = FontWeight.Bold) }
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == "INSIGHTS",
+                        onClick = { activeTab = "INSIGHTS" },
+                        icon = { Icon(Icons.Default.DateRange, contentDescription = "Insights") },
+                        label = { Text("Insights", fontWeight = FontWeight.Bold) }
+                    )
+                }
+            },
+            floatingActionButton = {
+                if (activeTab == "TODAY") {
+                    FloatingActionButton(
+                        onClick = { showAddDialog = true },
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = CircleShape
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Habit")
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (activeTab == "TODAY") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Progress Section
+                        Card(
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1.5f)) {
+                                    Text(
+                                        text = "Today's Loop",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    )
+                                    Text(
+                                        text = if (totalHabitsCount == 0) "No habits added yet"
+                                        else "${completedHabits.size} of $totalHabitsCount completed",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    CircularProgressIndicator(
+                                        progress = { completionProgress },
+                                        modifier = Modifier.size(64.dp),
+                                        strokeWidth = 6.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    )
+                                    Text(
+                                        text = "${(completionProgress * 100).roundToInt()}%",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(30.dp))
+
+                        // The Stack
+                        if (incompleteHabits.isNotEmpty()) {
+                            val size = incompleteHabits.size
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(340.dp),
+                                contentAlignment = Alignment.Center
+                              ) {
+                                // Render back to front (max 3 layers visible)
+                                for (i in 2 downTo 0) {
+                                    if (i >= size) continue
+                                    val cardIndex = (loopIndex + i) % size
+                                    val habit = incompleteHabits[cardIndex]
+                                    val scale = 1f - (i * 0.05f)
+                                    val yOffset = (i * 16).dp
+
+                                    if (i == 0) {
+                                        SwipeableCard(
+                                            habit = habit,
+                                            onSwipeLeft = { viewModel.nextHabit() },
+                                            onSwipeRight = { viewModel.completeHabit(habit.id) },
+                                            modifier = Modifier
+                                                .graphicsLayer {
+                                                    this.scaleX = scale
+                                                    this.scaleY = scale
+                                                    this.translationY = yOffset.toPx()
+                                                }
+                                                .zIndex(3f)
+                                        ) { swipeOffset ->
+                                            HabitCardContent(
+                                                habit = habit,
+                                                isTop = true,
+                                                swipeOffset = swipeOffset
+                                            )
+                                        }
+                                    } else {
+                                        HabitCardContent(
+                                            habit = habit,
+                                            isTop = false,
+                                            modifier = Modifier
+                                                .graphicsLayer {
+                                                    this.scaleX = scale
+                                                    this.scaleY = scale
+                                                    this.translationY = yOffset.toPx()
+                                                }
+                                                .zIndex(3f - i)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            // Navigation Buttons for accessibility
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.prevHabit() },
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous")
+                                }
+
+                                Text(
+                                    text = "Card ${(loopIndex % size) + 1} of $size",
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                IconButton(
+                                    onClick = { viewModel.nextHabit() },
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next")
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(340.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "🎉 All done!",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = if (totalHabitsCount == 0) "Create a habit to get started" else "You've completed all habits for today!",
+                                        textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Completed List Section
+                        if (completedHabits.isNotEmpty()) {
+                            Text(
+                                text = "Completed Today",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Start
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                items(completedHabits) { habit ->
+                                    CompletedHabitRow(
+                                        habit = habit,
+                                        onUncomplete = { viewModel.uncompleteHabit(habit.id) }
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    InsightsDashboard(
+                        viewModel = viewModel,
+                        onSelectHabit = { habit -> selectedHabitForDetails = habit }
+                    )
+                }
+            }
+        }
+    }
+
+    // Add Habit Dialog
+    if (showAddDialog) {
+        AddHabitDialog(
+            onDismiss = { showAddDialog = false },
+            onAdd = { title, colorHex, targetDays ->
+                viewModel.addHabit(title, colorHex, targetDays)
+                showAddDialog = false
+            }
+        )
+    }
+
+    // Manage Habits Dialog
+    if (showManageDialog) {
+        ManageHabitsDialog(
+            habits = allHabits,
+            onDismiss = { showManageDialog = false },
+            onDelete = { habit ->
+                viewModel.deleteHabit(habit)
+            },
+            onSelectHabit = { habit ->
+                selectedHabitForDetails = habit
+            },
+            app = app
+        )
+    }
+
+    if (selectedHabitForDetails != null) {
+        HabitDetailsDialog(
+            habit = selectedHabitForDetails!!,
+            viewModel = viewModel,
+            onDismiss = { selectedHabitForDetails = null }
+        )
     }
 }
 }

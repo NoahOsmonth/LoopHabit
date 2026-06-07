@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: HabitViewModel by viewModels {
         HabitViewModelFactory(
             (application as LoopHabitApp).repository,
+            (application as LoopHabitApp).authRepository,
             (application as LoopHabitApp).syncManager
         )
     }
