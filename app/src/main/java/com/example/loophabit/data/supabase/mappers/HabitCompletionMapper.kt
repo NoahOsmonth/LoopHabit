@@ -18,6 +18,7 @@ object HabitCompletionMapper : EntityDtoMapper<HabitCompletion, HabitCompletionD
             habitId = remoteHabitId,
             date = entity.date,
             notes = entity.notes,
+            value = entity.value,
             createdAt = now,
             updatedAt = now
         )
@@ -29,6 +30,7 @@ object HabitCompletionMapper : EntityDtoMapper<HabitCompletion, HabitCompletionD
             habitId = localHabitId,
             date = dto.date,
             notes = dto.notes,
+            value = dto.value,
             remoteId = dto.id
         )
     }

@@ -19,6 +19,10 @@ data class HabitDto(
     @SerialName("color_hex") val colorHex: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("target_days_per_week") val targetDaysPerWeek: Int,
+    @SerialName("is_numerical") val isNumerical: Boolean = false,
+    @SerialName("numerical_goal") val numericalGoal: Double = 0.0,
+    @SerialName("numerical_unit") val numericalUnit: String = "",
+    @SerialName("days_of_week_pattern") val daysOfWeekPattern: String = "1111111",
     @SerialName("updated_at") val updatedAt: String
 ) {
     companion object {
@@ -27,7 +31,11 @@ data class HabitDto(
             userId: String,
             title: String,
             colorHex: String,
-            targetDaysPerWeek: Int = 7
+            targetDaysPerWeek: Int = 7,
+            isNumerical: Boolean = false,
+            numericalGoal: Double = 0.0,
+            numericalUnit: String = "",
+            daysOfWeekPattern: String = "1111111"
         ): HabitDto {
             val now = java.time.Instant.now().toString()
             return HabitDto(
@@ -37,6 +45,10 @@ data class HabitDto(
                 colorHex = colorHex,
                 createdAt = now,
                 targetDaysPerWeek = targetDaysPerWeek,
+                isNumerical = isNumerical,
+                numericalGoal = numericalGoal,
+                numericalUnit = numericalUnit,
+                daysOfWeekPattern = daysOfWeekPattern,
                 updatedAt = now
             )
         }

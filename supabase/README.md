@@ -19,8 +19,8 @@ SUPABASE_TEST_EMAIL='person@example.com' SUPABASE_TEST_PASSWORD='...' ./scripts/
 Tables:
 
 - `profiles`: one row per `auth.users.id`, with email, username, and optional security-question label.
-- `habits`: one row per habit, owned by `user_id = auth.uid()`, with the UUID `id` stored locally as `Habit.remoteId`.
-- `habit_completions`: one row per habit/date completion, owned by `user_id = auth.uid()`, with the UUID `id` stored locally as `HabitCompletion.remoteId`.
+- `habits`: one row per habit, owned by `user_id = auth.uid()`, with the UUID `id` stored locally as `Habit.remoteId`; includes numerical goal metadata and the active/rest-day pattern.
+- `habit_completions`: one row per habit/date completion, owned by `user_id = auth.uid()`, with the UUID `id` stored locally as `HabitCompletion.remoteId`; includes optional notes and numeric progress value.
 
 Security:
 

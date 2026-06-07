@@ -6,8 +6,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [User::class, Habit::class, HabitCompletion::class, PendingDeletion::class],
-    version = 5,
+    entities = [
+        User::class,
+        Habit::class,
+        HabitCompletion::class,
+        PendingDeletion::class,
+        FocusSession::class
+    ],
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

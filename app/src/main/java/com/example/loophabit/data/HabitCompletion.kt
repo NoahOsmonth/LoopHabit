@@ -27,5 +27,6 @@ data class HabitCompletion(
     val habitId: Long,
     val date: String, // Format: YYYY-MM-DD
     val notes: String? = null,
+    val value: Double = 0.0,
     val remoteId: String? = null
 )

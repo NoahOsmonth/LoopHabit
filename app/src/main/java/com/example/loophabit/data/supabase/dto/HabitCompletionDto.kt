@@ -16,6 +16,7 @@ data class HabitCompletionDto(
     @SerialName("habit_id") val habitId: String,
     @SerialName("date") val date: String,
     @SerialName("notes") val notes: String?,
+    @SerialName("value") val value: Double = 0.0,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String
 ) {
@@ -25,7 +26,8 @@ data class HabitCompletionDto(
             userId: String,
             habitId: String,
             date: String,
-            notes: String? = null
+            notes: String? = null,
+            value: Double = 0.0
         ): HabitCompletionDto {
             val now = java.time.Instant.now().toString()
             return HabitCompletionDto(
@@ -34,6 +36,7 @@ data class HabitCompletionDto(
                 habitId = habitId,
                 date = date,
                 notes = notes,
+                value = value,
                 createdAt = now,
                 updatedAt = now
             )

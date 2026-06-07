@@ -33,9 +33,37 @@ create table if not exists public.habits (
   color_hex text not null check (color_hex ~ '^#[0-9A-Fa-f]{6}$'),
   created_at timestamptz not null default now(),
   target_days_per_week integer not null default 7 check (target_days_per_week between 1 and 7),
+  is_numerical boolean not null default false,
+  numerical_goal double precision not null default 0 check (numerical_goal >= 0),
+  numerical_unit text not null default '' check (char_length(numerical_unit) <= 24),
+  days_of_week_pattern text not null default '1111111' check (days_of_week_pattern ~ '^[01]{7}$'),
   updated_at timestamptz not null default now(),
   constraint habits_id_user_id_key unique (id, user_id)
 );
+
+alter table public.habits
+  add column if not exists is_numerical boolean not null default false;
+
+alter table public.habits
+  add column if not exists numerical_goal double precision not null default 0;
+
+alter table public.habits
+  add column if not exists numerical_unit text not null default '';
+
+alter table public.habits
+  add column if not exists days_of_week_pattern text not null default '1111111';
+
+alter table public.habits drop constraint if exists habits_numerical_goal_check;
+alter table public.habits
+  add constraint habits_numerical_goal_check check (numerical_goal >= 0);
+
+alter table public.habits drop constraint if exists habits_numerical_unit_check;
+alter table public.habits
+  add constraint habits_numerical_unit_check check (char_length(numerical_unit) <= 24);
+
+alter table public.habits drop constraint if exists habits_days_of_week_pattern_check;
+alter table public.habits
+  add constraint habits_days_of_week_pattern_check check (days_of_week_pattern ~ '^[01]{7}$');
 
 create table if not exists public.habit_completions (
   id uuid primary key default gen_random_uuid(),
@@ -43,12 +71,20 @@ create table if not exists public.habit_completions (
   habit_id uuid not null,
   date date not null,
   notes text check (notes is null or char_length(notes) <= 1000),
+  value double precision not null default 0 check (value >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint habit_completions_habit_id_user_id_fkey
     foreign key (habit_id, user_id) references public.habits(id, user_id) on delete cascade,
   constraint habit_completions_habit_date_key unique (habit_id, date)
 );
+
+alter table public.habit_completions
+  add column if not exists value double precision not null default 0;
+
+alter table public.habit_completions drop constraint if exists habit_completions_value_check;
+alter table public.habit_completions
+  add constraint habit_completions_value_check check (value >= 0);
 
 create index if not exists habits_user_id_idx on public.habits(user_id);
 create index if not exists habits_updated_at_idx on public.habits(updated_at);

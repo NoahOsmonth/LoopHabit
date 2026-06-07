@@ -1,5 +1,7 @@
 package com.example.loophabit.ui
 
+import android.content.Context
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -28,7 +30,8 @@ import java.util.Locale
 class HabitViewModel(
     private val repository: HabitRepository,
     private val authRepository: AuthRepository,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val applicationContext: Context
 ) : ViewModel() {
 
     val todayDate: String
@@ -46,6 +49,12 @@ class HabitViewModel(
     val allCompletions: StateFlow<List<com.example.loophabit.data.HabitCompletion>> = currentUserId
         .flatMapLatest { userId ->
             if (userId == 0L) flowOf(emptyList()) else repository.getAllCompletionsForUser(userId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allFocusSessions: StateFlow<List<com.example.loophabit.data.FocusSession>> = currentUserId
+        .flatMapLatest { userId ->
+            if (userId == 0L) flowOf(emptyList()) else repository.getAllFocusSessions(userId)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -77,12 +86,48 @@ class HabitViewModel(
     val syncState: StateFlow<SyncState> = syncManager.syncState
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SyncState.Idle)
 
-    fun addHabit(title: String, colorHex: String, targetDaysPerWeek: Int = 7) {
+    private val _focusHabitId = MutableStateFlow<Long?>(null)
+    val focusHabitId = _focusHabitId.asStateFlow()
+
+    fun setFocusHabitId(id: Long?) {
+        _focusHabitId.value = id
+    }
+
+    private fun updateWidget() {
+        viewModelScope.launch {
+            try {
+                com.example.loophabit.widget.HabitWidget().updateAll(applicationContext)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun addHabit(
+        title: String,
+        colorHex: String,
+        targetDaysPerWeek: Int = 7,
+        isNumerical: Boolean = false,
+        numericalGoal: Double = 0.0,
+        numericalUnit: String = "",
+        daysOfWeekPattern: String = "1111111"
+    ) {
         viewModelScope.launch {
             val userId = currentUserId.value
             if (userId != 0L) {
-                repository.addHabit(userId, title, colorHex, targetDaysPerWeek, todayDate)
+                repository.addHabit(
+                    userId = userId,
+                    title = title,
+                    colorHex = colorHex,
+                    targetDaysPerWeek = targetDaysPerWeek,
+                    date = todayDate,
+                    isNumerical = isNumerical,
+                    numericalGoal = numericalGoal,
+                    numericalUnit = numericalUnit,
+                    daysOfWeekPattern = daysOfWeekPattern
+                )
                 triggerSync()
+                updateWidget()
             }
         }
     }
@@ -91,6 +136,7 @@ class HabitViewModel(
         viewModelScope.launch {
             repository.deleteHabit(habit, todayDate)
             triggerSync()
+            updateWidget()
         }
     }
 
@@ -100,6 +146,16 @@ class HabitViewModel(
             if (userId != 0L) {
                 repository.completeHabit(userId, habitId, todayDate)
                 triggerSync()
+                updateWidget()
+            }
+        }
+    }
+
+    fun logFocusSession(habitId: Long?, durationSeconds: Int, details: String?) {
+        viewModelScope.launch {
+            val userId = currentUserId.value
+            if (userId != 0L) {
+                repository.logFocusSession(userId, habitId, durationSeconds, details)
             }
         }
     }
@@ -110,6 +166,7 @@ class HabitViewModel(
             if (userId != 0L) {
                 repository.uncompleteHabit(userId, habitId, todayDate)
                 triggerSync()
+                updateWidget()
             }
         }
     }
@@ -120,6 +177,7 @@ class HabitViewModel(
             if (userId != 0L) {
                 repository.cycleIndex(userId, 1, todayDate)
                 triggerSync()
+                updateWidget()
             }
         }
     }
@@ -130,6 +188,7 @@ class HabitViewModel(
             if (userId != 0L) {
                 repository.cycleIndex(userId, -1, todayDate)
                 triggerSync()
+                updateWidget()
             }
         }
     }
@@ -138,6 +197,7 @@ class HabitViewModel(
         viewModelScope.launch {
             repository.setLoopIndex(index)
             triggerSync()
+            updateWidget()
         }
     }
 
@@ -294,74 +354,96 @@ class HabitViewModel(
     fun getCompletionsForHabit(habitId: Long): kotlinx.coroutines.flow.Flow<List<com.example.loophabit.data.HabitCompletion>> =
         repository.getCompletionsForHabit(habitId)
 
-    fun toggleHabitCompletionForDate(habitId: Long, dateStr: String, wasCompleted: Boolean, notes: String? = null) {
+    fun toggleHabitCompletionForDate(
+        habitId: Long,
+        dateStr: String,
+        wasCompleted: Boolean,
+        notes: String? = null,
+        value: Double = 0.0
+    ) {
         viewModelScope.launch {
             val userId = currentUserId.value
             if (userId == 0L) return@launch
             if (wasCompleted) {
                 repository.uncompleteHabit(userId, habitId, dateStr)
             } else {
-                repository.completeHabitWithNote(userId, habitId, dateStr, notes)
+                repository.completeHabitWithNote(userId, habitId, dateStr, notes, value)
+            }
+            triggerSync()
+            updateWidget()
+        }
+    }
+
+    fun completeHabitNumerical(habitId: Long, value: Double, notes: String? = null) {
+        viewModelScope.launch {
+            val userId = currentUserId.value
+            if (userId != 0L) {
+                repository.completeHabitWithNote(userId, habitId, todayDate, notes, value)
+                triggerSync()
+                updateWidget()
             }
         }
     }
 
-    fun saveCompletionNote(habitId: Long, dateStr: String, notes: String?) {
+    fun saveCompletionNote(habitId: Long, dateStr: String, notes: String?, value: Double = 0.0) {
         viewModelScope.launch {
             val userId = currentUserId.value
             if (userId == 0L) return@launch
-            repository.updateCompletionNotes(habitId, dateStr, notes)
+            repository.completeHabitWithNote(userId, habitId, dateStr, notes, value)
+            triggerSync()
+            updateWidget()
         }
     }
 
-    fun calculateStreaks(dates: List<String>): Pair<Int, Int> {
+    fun calculateStreaks(dates: List<String>, daysOfWeekPattern: String = "1111111"): Pair<Int, Int> {
         if (dates.isEmpty()) return Pair(0, 0)
         return try {
             val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")
             val sortedDates = dates.map { java.time.LocalDate.parse(it, formatter) }.distinct().sorted()
 
+            val safePattern = if (daysOfWeekPattern.length == 7) daysOfWeekPattern else "1111111"
+
+            fun isRestDay(date: java.time.LocalDate): Boolean {
+                val dayOfWeekVal = date.dayOfWeek.value // 1 (Mon) to 7 (Sun)
+                val idx = dayOfWeekVal - 1
+                return if (idx in safePattern.indices) safePattern[idx] == '0' else false
+            }
+
             var bestStreak = 0
             var tempStreak = 0
-            var lastDate: java.time.LocalDate? = null
 
-            for (date in sortedDates) {
-                if (lastDate == null) {
-                    tempStreak = 1
+            val startDate = sortedDates.first()
+            val today = java.time.LocalDate.now()
+            val endDate = if (today.isAfter(sortedDates.last())) today else sortedDates.last()
+
+            var curr = startDate
+            while (!curr.isAfter(endDate)) {
+                val isCompleted = sortedDates.contains(curr)
+                if (isCompleted) {
+                    tempStreak++
                 } else {
-                    val diff = java.time.temporal.ChronoUnit.DAYS.between(lastDate, date)
-                    if (diff == 1L) {
-                        tempStreak++
-                    } else if (diff > 1L) {
-                        if (tempStreak > bestStreak) {
-                            bestStreak = tempStreak
+                    if (isRestDay(curr)) {
+                        // Rest day: streak does not break, it freezes/preserves
+                    } else {
+                        if (curr == today) {
+                            // Today is not completed yet, but user still has time
+                        } else {
+                            // Past active day skipped: streak breaks
+                            if (tempStreak > bestStreak) {
+                                bestStreak = tempStreak
+                            }
+                            tempStreak = 0
                         }
-                        tempStreak = 1
                     }
                 }
-                lastDate = date
+                curr = curr.plusDays(1)
             }
+
             if (tempStreak > bestStreak) {
                 bestStreak = tempStreak
             }
 
-            val today = java.time.LocalDate.now()
-            val yesterday = today.minusDays(1)
-            val hasToday = sortedDates.contains(today)
-            val hasYesterday = sortedDates.contains(yesterday)
-
-            val currentStreak = if (hasToday || hasYesterday) {
-                var streak = 0
-                var checkDate = if (hasToday) today else yesterday
-                while (sortedDates.contains(checkDate)) {
-                    streak++
-                    checkDate = checkDate.minusDays(1)
-                }
-                streak
-            } else {
-                0
-            }
-
-            Pair(currentStreak, bestStreak)
+            Pair(tempStreak, bestStreak)
         } catch (e: Exception) {
             e.printStackTrace()
             Pair(0, 0)
@@ -413,12 +495,13 @@ class HabitViewModel(
 class HabitViewModelFactory(
     private val repository: HabitRepository,
     private val authRepository: AuthRepository,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val applicationContext: Context
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HabitViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return HabitViewModel(repository, authRepository, syncManager) as T
+            return HabitViewModel(repository, authRepository, syncManager, applicationContext) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

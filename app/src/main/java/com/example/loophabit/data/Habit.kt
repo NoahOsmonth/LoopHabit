@@ -27,5 +27,9 @@ data class Habit(
     val colorHex: String,
     val createdAt: Long = System.currentTimeMillis(),
     val targetDaysPerWeek: Int = 7,
+    val isNumerical: Boolean = false,
+    val numericalGoal: Double = 0.0,
+    val numericalUnit: String = "",
+    val daysOfWeekPattern: String = "1111111",
     val remoteId: String? = null
 )

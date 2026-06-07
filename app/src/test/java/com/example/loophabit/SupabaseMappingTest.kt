@@ -56,6 +56,10 @@ class SupabaseMappingTest {
             colorHex = "#06D6A0",
             createdAt = 1_700_000_000_000,
             targetDaysPerWeek = 5,
+            isNumerical = true,
+            numericalGoal = 64.0,
+            numericalUnit = "oz",
+            daysOfWeekPattern = "1111100",
             remoteId = remoteHabitId
         )
 
@@ -64,9 +68,25 @@ class SupabaseMappingTest {
 
         assertEquals(remoteHabitId, dto.id)
         assertEquals(remoteUserId, dto.userId)
+        assertEquals(true, dto.isNumerical)
+        assertEquals(64.0, dto.numericalGoal, 0.0)
+        assertEquals("oz", dto.numericalUnit)
+        assertEquals("1111100", dto.daysOfWeekPattern)
         assertEquals(habit.copy(userId = 7, remoteId = remoteHabitId), entity)
         assertEquals(
-            setOf("id", "user_id", "title", "color_hex", "created_at", "target_days_per_week", "updated_at"),
+            setOf(
+                "id",
+                "user_id",
+                "title",
+                "color_hex",
+                "created_at",
+                "target_days_per_week",
+                "is_numerical",
+                "numerical_goal",
+                "numerical_unit",
+                "days_of_week_pattern",
+                "updated_at"
+            ),
             Json.parseToJsonElement(Json.encodeToString(dto)).jsonObject.keys
         )
     }
@@ -104,7 +124,8 @@ class SupabaseMappingTest {
             id = 11,
             habitId = 42,
             date = "2026-06-06",
-            notes = "Done after breakfast"
+            notes = "Done after breakfast",
+            value = 24.0
         )
 
         val remoteHabitId = "00000000-0000-0000-0000-000000000456"
@@ -115,11 +136,12 @@ class SupabaseMappingTest {
         assertEquals(expectedRemoteCompletionId, dto.id)
         assertEquals(remoteHabitId, dto.habitId)
         assertEquals(remoteUserId, dto.userId)
+        assertEquals(24.0, dto.value, 0.0)
         assertEquals(completion.copy(remoteId = expectedRemoteCompletionId), entity)
         assertEquals(dto.createdAt, dto.updatedAt)
         assertFalse(Json.encodeToString(dto).contains("local"))
         assertEquals(
-            setOf("id", "user_id", "habit_id", "date", "notes", "created_at", "updated_at"),
+            setOf("id", "user_id", "habit_id", "date", "notes", "value", "created_at", "updated_at"),
             Json.parseToJsonElement(Json.encodeToString(dto)).jsonObject.keys
         )
     }

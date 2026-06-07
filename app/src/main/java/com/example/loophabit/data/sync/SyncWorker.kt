@@ -17,10 +17,7 @@ class SyncWorker(
 
     private val syncManager by lazy {
         val app = applicationContext as com.example.loophabit.LoopHabitApp
-        SyncManager(
-            database = app.database,
-            authStateProvider = app.authRepository
-        )
+        app.syncManager
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {

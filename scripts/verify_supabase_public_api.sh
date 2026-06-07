@@ -91,8 +91,8 @@ echo "auth: email provider enabled"
 
 failed=0
 check_anon_table_denied profiles "id,email,username,security_question,created_at,updated_at" || failed=1
-check_anon_table_denied habits "id,user_id,title,color_hex,created_at,target_days_per_week,updated_at" || failed=1
-check_anon_table_denied habit_completions "id,user_id,habit_id,date,notes,created_at,updated_at" || failed=1
+check_anon_table_denied habits "id,user_id,title,color_hex,created_at,target_days_per_week,is_numerical,numerical_goal,numerical_unit,days_of_week_pattern,updated_at" || failed=1
+check_anon_table_denied habit_completions "id,user_id,habit_id,date,notes,value,created_at,updated_at" || failed=1
 
 if [[ -n "${SUPABASE_TEST_EMAIL:-}" || -n "${SUPABASE_TEST_PASSWORD:-}" ]]; then
   if [[ -z "${SUPABASE_TEST_EMAIL:-}" || -z "${SUPABASE_TEST_PASSWORD:-}" ]]; then
@@ -129,8 +129,8 @@ if [[ -n "${SUPABASE_TEST_EMAIL:-}" || -n "${SUPABASE_TEST_PASSWORD:-}" ]]; then
 
   echo "auth: test user login passed"
   check_authenticated_table profiles "id,email,username,security_question,created_at,updated_at" "$access_token" || failed=1
-  check_authenticated_table habits "id,user_id,title,color_hex,created_at,target_days_per_week,updated_at" "$access_token" || failed=1
-  check_authenticated_table habit_completions "id,user_id,habit_id,date,notes,created_at,updated_at" "$access_token" || failed=1
+  check_authenticated_table habits "id,user_id,title,color_hex,created_at,target_days_per_week,is_numerical,numerical_goal,numerical_unit,days_of_week_pattern,updated_at" "$access_token" || failed=1
+  check_authenticated_table habit_completions "id,user_id,habit_id,date,notes,value,created_at,updated_at" "$access_token" || failed=1
 else
   echo "auth: authenticated table checks skipped (set SUPABASE_TEST_EMAIL and SUPABASE_TEST_PASSWORD)"
 fi

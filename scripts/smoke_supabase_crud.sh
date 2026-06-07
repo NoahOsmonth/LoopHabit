@@ -141,6 +141,10 @@ anon_body="$(jq -n --arg id "$(uuid)" --arg user_id "$USER_ID" --arg now "$NOW" 
   color_hex: "#EF476F",
   created_at: $now,
   target_days_per_week: 1,
+  is_numerical: false,
+  numerical_goal: 0,
+  numerical_unit: "",
+  days_of_week_pattern: "1111111",
   updated_at: $now
 }')"
 anon_output="$TMP_DIR/anon_habit.json"
@@ -175,12 +179,16 @@ habit_body="$(jq -n \
     color_hex: "#06D6A0",
     created_at: $now,
     target_days_per_week: 5,
+    is_numerical: true,
+    numerical_goal: 20,
+    numerical_unit: "pages",
+    days_of_week_pattern: "1111100",
     updated_at: $now
   }')"
 habit_output="$TMP_DIR/habit_upsert.json"
 habit_status="$(curl_json POST "$SUPABASE_URL/rest/v1/habits?on_conflict=id" "$ACCESS_TOKEN" "$habit_body" "$habit_output")"
 expect_status "habit upsert" "$habit_status" "$habit_output" 200 201
-jq -e --arg id "$HABIT_ID" --arg user_id "$USER_ID" '.[0].id == $id and .[0].user_id == $user_id and .[0].target_days_per_week == 5' "$habit_output" >/dev/null
+jq -e --arg id "$HABIT_ID" --arg user_id "$USER_ID" '.[0].id == $id and .[0].user_id == $user_id and .[0].target_days_per_week == 5 and .[0].is_numerical == true and .[0].numerical_goal == 20 and .[0].numerical_unit == "pages" and .[0].days_of_week_pattern == "1111100"' "$habit_output" >/dev/null
 echo "habit upsert: owner row returned"
 
 completion_body="$(jq -n \
@@ -194,23 +202,24 @@ completion_body="$(jq -n \
     habit_id: $habit_id,
     date: $date,
     notes: "Smoke test completion",
+    value: 24,
     created_at: $now,
     updated_at: $now
   }')"
 completion_output="$TMP_DIR/completion_upsert.json"
 completion_status="$(curl_json POST "$SUPABASE_URL/rest/v1/habit_completions?on_conflict=id" "$ACCESS_TOKEN" "$completion_body" "$completion_output")"
 expect_status "completion upsert" "$completion_status" "$completion_output" 200 201
-jq -e --arg id "$COMPLETION_ID" --arg habit_id "$HABIT_ID" '.[0].id == $id and .[0].habit_id == $habit_id' "$completion_output" >/dev/null
+jq -e --arg id "$COMPLETION_ID" --arg habit_id "$HABIT_ID" '.[0].id == $id and .[0].habit_id == $habit_id and .[0].value == 24' "$completion_output" >/dev/null
 echo "completion upsert: owner row returned"
 
 habit_read_output="$TMP_DIR/habit_read.json"
-habit_read_status="$(curl_json GET "$SUPABASE_URL/rest/v1/habits?id=eq.$HABIT_ID&select=id,user_id,title,color_hex,created_at,target_days_per_week,updated_at" "$ACCESS_TOKEN" "" "$habit_read_output")"
+habit_read_status="$(curl_json GET "$SUPABASE_URL/rest/v1/habits?id=eq.$HABIT_ID&select=id,user_id,title,color_hex,created_at,target_days_per_week,is_numerical,numerical_goal,numerical_unit,days_of_week_pattern,updated_at" "$ACCESS_TOKEN" "" "$habit_read_output")"
 expect_status "habit read" "$habit_read_status" "$habit_read_output" 200
 jq -e --arg id "$HABIT_ID" 'length == 1 and .[0].id == $id' "$habit_read_output" >/dev/null
 echo "habit read: inserted row visible to owner"
 
 completion_read_output="$TMP_DIR/completion_read.json"
-completion_read_status="$(curl_json GET "$SUPABASE_URL/rest/v1/habit_completions?id=eq.$COMPLETION_ID&select=id,user_id,habit_id,date,notes,created_at,updated_at" "$ACCESS_TOKEN" "" "$completion_read_output")"
+completion_read_status="$(curl_json GET "$SUPABASE_URL/rest/v1/habit_completions?id=eq.$COMPLETION_ID&select=id,user_id,habit_id,date,notes,value,created_at,updated_at" "$ACCESS_TOKEN" "" "$completion_read_output")"
 expect_status "completion read" "$completion_read_status" "$completion_read_output" 200
 jq -e --arg id "$COMPLETION_ID" 'length == 1 and .[0].id == $id' "$completion_read_output" >/dev/null
 echo "completion read: inserted row visible to owner"

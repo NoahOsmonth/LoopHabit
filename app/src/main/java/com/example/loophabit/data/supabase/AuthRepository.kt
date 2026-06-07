@@ -20,8 +20,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Repository wrapper for Supabase Authentication operations.
  * Provides sign up, sign in, sign out, password reset, and auth state observation.
  *
- * Migrated to supabase-kt 3.x: uses DSL-style signInWith(Email) / signUpWith(Email)
- * and observes SessionStatus via the [auth.sessionStatus] StateFlow.
+ * Passwords and password resets are owned by Supabase Auth. Local security
+ * answers stay local and hashed; they are not stored in user metadata.
  */
 class AuthRepository private constructor(
     private val context: Context
@@ -90,10 +90,9 @@ class AuthRepository private constructor(
     }
 
     /**
-     * Sign up with email, password, and metadata.
+     * Sign up with email, password, and non-sensitive metadata.
      * In 3.x the Email provider config only takes email+password, so custom
-     * metadata is sent with the signup request. Passwords and resets are owned by
-     * Supabase Auth; do not put password-reset secrets in user metadata.
+     * metadata is sent with the signup request.
      */
     suspend fun signUp(
         email: String,

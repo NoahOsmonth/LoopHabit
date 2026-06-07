@@ -19,6 +19,10 @@ object HabitMapper : EntityDtoMapper<Habit, HabitDto> {
             colorHex = entity.colorHex,
             createdAt = java.time.Instant.ofEpochMilli(entity.createdAt).toString(),
             targetDaysPerWeek = entity.targetDaysPerWeek,
+            isNumerical = entity.isNumerical,
+            numericalGoal = entity.numericalGoal,
+            numericalUnit = entity.numericalUnit,
+            daysOfWeekPattern = entity.daysOfWeekPattern,
             updatedAt = java.time.Instant.now().toString()
         )
     }
@@ -31,6 +35,10 @@ object HabitMapper : EntityDtoMapper<Habit, HabitDto> {
             colorHex = dto.colorHex,
             createdAt = java.time.Instant.parse(dto.createdAt).toEpochMilli(),
             targetDaysPerWeek = dto.targetDaysPerWeek,
+            isNumerical = dto.isNumerical,
+            numericalGoal = dto.numericalGoal,
+            numericalUnit = dto.numericalUnit,
+            daysOfWeekPattern = dto.daysOfWeekPattern,
             remoteId = dto.id
         )
     }
